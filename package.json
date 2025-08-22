@@ -1,0 +1,9 @@
+{
+  "name": "bjhl-realtime-netlify",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "dependencies": {
+    "@netlify/blobs": "^6.4.0"
+  }
+}

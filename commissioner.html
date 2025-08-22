@@ -1,0 +1,168 @@
+<!doctype html>
+<html><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BJHL — Commissioner</title>
+<style>
+:root{ --cellPad:12px; --gap:6px; --leftColW:160px; --bg:#0b1220; --cell:#121a2c; --border:rgba(255,255,255,.10); --text:#e7eefc; --hi:#2a8cff; --muted:#9aa3b2; }
+html,body{ background:var(--bg); color:var(--text); margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial }
+header{ display:flex; align-items:center; gap:12px; padding:10px 12px; border-bottom:1px solid var(--border) }
+.title{ font-weight:600 }
+#otc{ margin-left:auto; font-size:14px; opacity:.85 }
+.wrap{ padding:10px }
+.grid{ display:grid; grid-template-columns: var(--leftColW) repeat(4, minmax(180px, 1fr)); gap:6px }
+.cell{ position:relative; background:var(--cell); border:1px solid var(--border); border-radius:10px; padding:var(--cellPad); min-height:92px; overflow:hidden; transition:box-shadow .15s ease }
+.cell.left{ display:flex; align-items:center; justify-content:flex-start; font-weight:700; padding-left:12px; }
+.slot{ display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:6px }
+.meta{ font-size:12px; color:var(--muted) }
+.teamline{ font-size:13px; font-weight:600; }
+.pick-player{ font-size:15px; font-weight:700; }
+.cell.empty .pick-player{ color:#6b7280; font-weight:600 }
+.cell.highlight{ box-shadow:0 0 12px var(--hi) } /* OUTER GLOW */
+.edit-btn{ position:absolute; top:6px; right:6px; width:18px; height:18px; border:none; border-radius:4px; background:#2a3b60; color:#e7eefc; display:flex; align-items:center; justify-content:center; cursor:pointer; opacity:.9 }
+.card{ background:#121a2c; border:1px solid rgba(255,255,255,.10); border-radius:16px; padding:28px; box-shadow:0 10px 30px rgba(0,0,0,.25) }
+.btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px; text-decoration:none; font-weight:600; padding:12px 16px; border-radius:12px; border:1px solid rgba(255,255,255,.10); cursor:pointer }
+.btn-primary{ background:#2a8cff; color:#fff }
+.btn-secondary{ background:#00b37e; color:#04110b }
+.btn-ghost{ background:#1f2937; color:#e7eefc }
+input.share{ width:100%; padding:12px; border-radius:10px; border:1px solid rgba(255,255,255,.18); background:#0b1220; color:#e7eefc }
+</style>
+</head><body>
+<header><div class="title">BJHL — Commissioner</div><div id="otc">On the Clock — <span id="otcTxt">R1 P01</span></div></header>
+
+<div id="commBar" style="position:sticky; top:0; z-index:999; background:#0b1220; border-bottom:1px solid rgba(255,255,255,.12); padding:10px 12px; display:flex; gap:10px; align-items:center; flex-wrap:wrap">
+  <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:260px">
+    <div id="currentPick" style="font-weight:600;">R1 P01 — <span id="currentTeam">Headhunters</span></div>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;flex:2;min-width:260px">
+    <input id="playerInput" type="text" placeholder="Type player name..." style="flex:1; min-width:160px; padding:10px; border-radius:8px; border:1px solid rgba(255,255,255,.18); background:#121a2c; color:#e7eefc;">
+    <button id="makePickBtn" class="btn btn-primary">Make Pick</button>
+    <button id="undoBtn" class="btn btn-ghost">Undo</button>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;flex:1;min-width:260px;justify-content:flex-end">
+    <input id="audMini" class="share" style="max-width:320px" readonly>
+    <button id="copyMini" class="btn btn-ghost">Copy</button>
+  </div>
+</div>
+<script>setTimeout(()=>{{ const u=location.origin+'/audience'; const el=document.getElementById('audMini'); if(el) el.value=u; const b=document.getElementById('copyMini'); if(b) b.onclick=async()=>{{ await navigator.clipboard.writeText(u); b.textContent='Copied!'; setTimeout(()=>b.textContent='Copy',1000); }} }},0);</script>
+
+<div class="wrap"><div id="grid" class="grid"></div></div>
+<script>
+const TEAMS = ["Headhunters", "Degenerates", "69 corners", "Crystal Lake", "Swamptown", "Too Many Sodas", "Connor McDavid", "North Kariya", "Kuch and Sons", "Longbacks", "Pucks and Hoes", "Rick Nasty", "Big Gay Brett", "Sleepy Joe", "Sticky Nicky", "Shithawks"];
+const ROUNDS = 4;
+const TEAMS_PER_ROUND=TEAMS.length;
+const API = '/.netlify/functions/state';
+
+function ceilDiv(a,b){ return Math.floor((a + b - 1)/b); }
+
+const g=document.getElementById('grid'); g.innerHTML='';
+const tl=document.createElement('div'); tl.className='cell hdr left'; tl.textContent='Teams'; g.appendChild(tl);
+for(let r=1;r<=ROUNDS;r++) g.appendChild(Object.assign(document.createElement('div'),{className:'cell hdr', textContent: 'Round '+r}));
+
+for(let t=0;t<TEAMS.length;t++){ const teamName=TEAMS[t];
+  const L=document.createElement('div'); L.className='cell left team'; L.textContent=teamName; g.appendChild(L);
+  for(let r=1;r<=ROUNDS;r++){ 
+    const pr=(r % 2 === 1) ? (t + 1) : (TEAMS.length - t);
+    const overall=(r-1)*TEAMS.length+pr;
+    const dispR = ceilDiv(overall, TEAMS_PER_ROUND);
+    const dispP = ((overall-1) % TEAMS_PER_ROUND) + 1;
+    const c=document.createElement('div'); c.className='cell empty'; c.dataset.r=r; c.dataset.pickInRound=pr; c.dataset.teamIndex=t; c.dataset.overall=overall; c.setAttribute('draggable','true');
+    const slot=document.createElement('div'); slot.className='slot';
+    const meta=document.createElement('div'); meta.className='meta'; meta.textContent='Overall #'+overall+' — R'+dispR+' P'+String(dispP).padStart(2,'0');
+    const teamline=document.createElement('div'); teamline.className='teamline'; teamline.textContent=teamName;
+    const player=document.createElement('div'); player.className='pick-player'; player.textContent='—';
+    const pencil=document.createElement('button'); pencil.className='edit-btn'; pencil.textContent='✏️'; c.appendChild(pencil);
+    slot.appendChild(meta); slot.appendChild(teamline); slot.appendChild(player); c.appendChild(slot); g.appendChild(c);
+  }}
+}}
+
+const cellsAll=[...g.querySelectorAll('.cell')].filter(x=>!x.classList.contains('left')&&!x.classList.contains('hdr'));
+const cellsOrdered=cellsAll.slice().sort((a,b)=> (+a.dataset.overall) - (+b.dataset.overall));
+
+async function apiGet(){{ const r = await fetch(API, {{ cache:'no-store' }}); return await r.json(); }}
+async function apiPost(payload){{ await fetch(API, {{ method:'POST', headers:{{'Content-Type':'application/json'}}, body: JSON.stringify(payload) }}); }}
+
+
+let pointer=0;
+function paint(){
+  cellsAll.forEach(c=>c.classList.remove('highlight'));
+  const c=cellsOrdered[pointer]; if(c) c.classList.add('highlight');
+  const r=c?+c.dataset.r:1, p=c?+c.dataset.pickInRound:1;
+  document.getElementById('otcTxt').textContent='R'+r+' P'+String(p).padStart(2,'0');
+  const cur=document.getElementById('currentPick'); if(cur){ const team=TEAMS[+c.dataset.teamIndex]; cur.innerHTML='R'+r+' P'+String(p).padStart(2,'0')+' — <span>'+team+'</span>'; }
+}
+function snapshot(ptr){ return { data: cellsOrdered.map(c=>({ pick:(c.querySelector('.pick-player')||{}).textContent||'—', empty:c.classList.contains('empty'), teamIndex:+c.dataset.teamIndex })), pointer: ptr }; }
+async function load(){ try{ const s=await apiGet(); if(!s||!s.data) return; s.data.forEach((d,i)=>{ const c=cellsOrdered[i]; if(!c) return; (c.querySelector('.pick-player')||{}).textContent = d.pick || '—'; c.classList.toggle('empty', !!d.empty); const tl=c.querySelector('.teamline'); if(tl && typeof d.teamIndex==='number') tl.textContent = TEAMS[d.teamIndex]; }); pointer = s.pointer||0; paint(); }catch(e){} }
+load(); setInterval(load, 1000);
+
+let historyStack=[]; function pushSnap(){ historyStack.push(JSON.stringify(snapshot(pointer))); if(historyStack.length>100) historyStack.shift(); }
+
+cellsAll.forEach((c)=>{
+  c.addEventListener('dragstart', e=>{ const idx=cellsOrdered.indexOf(c); e.dataTransfer.setData('text/plain', String(idx)); });
+  c.addEventListener('dragover', e=>e.preventDefault());
+  c.addEventListener('drop', async e=>{
+    e.preventDefault();
+    const from=+e.dataTransfer.getData('text/plain');
+    const to=cellsOrdered.indexOf(c);
+    if(isNaN(from)||from===to||from<0||to<0) return;
+    pushSnap();
+    const A=cellsOrdered[from], B=cellsOrdered[to];
+    const swap={teamIndex:A.dataset.teamIndex, empty:A.classList.contains('empty'), pick:(A.querySelector('.pick-player')||{}).textContent||'—'};
+    A.dataset.teamIndex=B.dataset.teamIndex; (A.querySelector('.pick-player')||{}).textContent=(B.querySelector('.pick-player')||{}).textContent||'—'; A.classList.toggle('empty', B.classList.contains('empty'));
+    B.dataset.teamIndex=swap.teamIndex; (B.querySelector('.pick-player')||{}).textContent=swap.pick; B.classList.toggle('empty', swap.empty);
+    await apiPost(snapshot(pointer));
+  });
+});
+
+const tmHtml=`<div id='teamModal' style='position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:9999'>
+  <div class='box' style='background:#0f172a; color:#e7eefc; border:1px solid rgba(255,255,255,.12); border-radius:10px; padding:16px; width:min(720px,96vw); max-height:90vh; overflow:auto'>
+    <h3 style='margin:0 0 12px 0'>Reassign pick to team</h3>
+    <div id='teamGrid' style='display:grid; grid-template-columns: repeat(4, minmax(120px, 1fr)); gap:10px;'></div>
+    <div style='text-align:right; margin-top:12px'><button id='teamClose' class='btn btn-ghost'>Close</button></div>
+  </div>
+</div>`;
+document.body.insertAdjacentHTML('beforeend', tmHtml);
+const teamModal=document.getElementById('teamModal'); const teamGrid=document.getElementById('teamGrid'); const teamClose=document.getElementById('teamClose');
+
+function buildTeamGrid(){ 
+  teamGrid.innerHTML=''; 
+  TEAMS.forEach((name,i)=>{ 
+    const btn=document.createElement('button');
+    btn.className='btn btn-ghost';
+    btn.style.cssText+=';width:100%';
+    btn.textContent=name;
+    btn.addEventListener('click',async ()=>{ 
+      pushSnap();
+      const c=cellsOrdered[pointer]; if(!c) return;
+      c.dataset.teamIndex=String(i);
+      const tl=c.querySelector('.teamline'); if(tl) tl.textContent=TEAMS[i];
+      await apiPost(snapshot(pointer));
+      teamModal.style.display='none';
+    });
+    teamGrid.appendChild(btn);
+  }); 
+}
+g.addEventListener('click',(e)=>{ const btn=e.target.closest('.edit-btn'); if(!btn) return; const cell=btn.closest('.cell'); const idx=cellsOrdered.indexOf(cell); if(idx>=0) pointer=idx; buildTeamGrid(); teamModal.style.display='flex'; });
+teamClose && teamClose.addEventListener('click',()=> teamModal.style.display='none');
+
+const playerInput=document.getElementById('playerInput'); 
+const makePickBtn=document.getElementById('makePickBtn'); 
+const undoBtn=document.getElementById('undoBtn');
+function nextEmpty(from){ for(let i=from;i<cellsOrdered.length;i++) if(cellsOrdered[i].classList.contains('empty')) return i; return from; }
+
+makePickBtn.addEventListener('click', async ()=>{ 
+  const c=cellsOrdered[pointer]; if(!c) return; 
+  const name=(playerInput.value||'').trim(); if(!name){ playerInput.focus(); return; }
+  (c.querySelector('.pick-player')||{}).textContent=name; 
+  c.classList.remove('empty'); 
+  pointer=nextEmpty(pointer+1);
+  await apiPost(snapshot(pointer)); 
+  playerInput.value=''; playerInput.focus(); 
+});
+
+undoBtn.addEventListener('click', async ()=>{ 
+  for(let i=cellsOrdered.length-1;i>=0;i--){ const c=cellsOrdered[i]; if(!c.classList.contains('empty')){{ c.classList.add('empty'); (c.querySelector('.pick-player')||{{}}).textContent='—'; pointer = i; break; }} }
+  await apiPost(snapshot(pointer));
+});
+
+</script>
+</body></html>

@@ -1,0 +1,49 @@
+<!doctype html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BJHL Draft Board</title>
+<style>
+:root{ --cellPad:12px; --gap:6px; --leftColW:160px; --bg:#0b1220; --cell:#121a2c; --border:rgba(255,255,255,.10); --text:#e7eefc; --hi:#2a8cff; --muted:#9aa3b2; }
+html,body{ background:var(--bg); color:var(--text); margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial }
+header{ display:flex; align-items:center; gap:12px; padding:10px 12px; border-bottom:1px solid var(--border) }
+.title{ font-weight:600 }
+#otc{ margin-left:auto; font-size:14px; opacity:.85 }
+.wrap{ padding:10px }
+.grid{ display:grid; grid-template-columns: var(--leftColW) repeat(4, minmax(180px, 1fr)); gap:6px }
+.cell{ position:relative; background:var(--cell); border:1px solid var(--border); border-radius:10px; padding:var(--cellPad); min-height:92px; overflow:hidden; transition:box-shadow .15s ease }
+.cell.left{ display:flex; align-items:center; justify-content:flex-start; font-weight:700; padding-left:12px; }
+.slot{ display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:6px }
+.meta{ font-size:12px; color:var(--muted) }
+.teamline{ font-size:13px; font-weight:600; }
+.pick-player{ font-size:15px; font-weight:700; }
+.cell.empty .pick-player{ color:#6b7280; font-weight:600 }
+.cell.highlight{ box-shadow:0 0 12px var(--hi) } /* OUTER GLOW */
+.edit-btn{ position:absolute; top:6px; right:6px; width:18px; height:18px; border:none; border-radius:4px; background:#2a3b60; color:#e7eefc; display:flex; align-items:center; justify-content:center; cursor:pointer; opacity:.9 }
+.card{ background:#121a2c; border:1px solid rgba(255,255,255,.10); border-radius:16px; padding:28px; box-shadow:0 10px 30px rgba(0,0,0,.25) }
+.btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px; text-decoration:none; font-weight:600; padding:12px 16px; border-radius:12px; border:1px solid rgba(255,255,255,.10); cursor:pointer }
+.btn-primary{ background:#2a8cff; color:#fff }
+.btn-secondary{ background:#00b37e; color:#04110b }
+.btn-ghost{ background:#1f2937; color:#e7eefc }
+input.share{ width:100%; padding:12px; border-radius:10px; border:1px solid rgba(255,255,255,.18); background:#0b1220; color:#e7eefc }
+</style>
+<div style="display:flex;align-items:center;justify-content:center;min-height:100dvh;padding:16px">
+  <div class="card" style="max-width:780px;width:100%">
+    <h1 style="margin:0 0 6px 0">BJHL Draft Board</h1>
+    <p style="margin:0 0 16px 0;opacity:.85">Share the live audience link or open the commissioner console.</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0 22px 0">
+      <a class="btn btn-primary" href="audience.html">👀 Open Audience</a>
+      <a class="btn btn-secondary" href="commissioner.html">🛠️ Open Commissioner</a>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center">
+      <input class="share" id="audURL" readonly>
+      <button class="btn btn-ghost" id="copyBtn">Copy</button>
+      <button class="btn btn-ghost" id="shareBtn">Share</button>
+    </div>
+    <p style="margin:10px 0 0; opacity:.7; font-size:14px">Tip: Send the audience link to your league. It updates live on all devices.</p>
+  </div>
+</div>
+<script>
+const aud = location.origin + '/audience';
+document.getElementById('audURL').value = aud;
+document.getElementById('copyBtn').onclick = async () => { try{ await navigator.clipboard.writeText(aud); document.getElementById('copyBtn').textContent='Copied!'; setTimeout(()=>document.getElementById('copyBtn').textContent='Copy',1000); }catch(e){ alert('Copy failed'); } };
+document.getElementById('shareBtn').onclick = async () => { if(navigator.share){ try{ await navigator.share({ title:'BJHL Audience', url: aud }); }catch(e){} } else { alert('Sharing not supported on this device. Copy the link instead.'); } };
+</script>
